@@ -16,6 +16,7 @@ import torch
 import yaml  # type: ignore[import-untyped]
 
 from graph_diffusion.building_blocks.noise_schedule import NoiseSchedule
+from graph_diffusion.data.airfoil_normal import AirfoilNormalOffsetDataset
 from graph_diffusion.data.pOnEllipseConditional import pOnEllipseConditionalDataset
 from graph_diffusion.data.transforms import (
     ComputeAngularEdgeFeatures,
@@ -108,6 +109,7 @@ def build_dataset(config: dict[str, Any]) -> pOnEllipseConditionalDataset:
         root=ds_cfg.get("root", "data/ellipse"),
         cond_mode=ds_cfg.get("cond_mode", "fourier"),
         k_modes=ds_cfg.get("k_modes", 8),
+        cond_norm=ds_cfg.get("cond_norm", "forward"),
         feature_mode=feature_mode,
         split=ds_cfg.get("split", "train"),
         n_samples=ds_cfg.get("n_samples", None),
@@ -115,6 +117,37 @@ def build_dataset(config: dict[str, Any]) -> pOnEllipseConditionalDataset:
         global_dim=ds_cfg.get("global_dim", 8),
         variant=ds_cfg.get("variant", "default"),
         pre_transform=pre_transform,
+    )
+
+
+def build_airfoil_dataset(config: dict[str, Any]) -> AirfoilNormalOffsetDataset:
+    """Instantiate the wall-normal offset airfoil dataset from a parsed config.
+
+    Args:
+        config: Parsed YAML config — must contain an ``airfoil_dataset``
+            section matching the MP-2 schema.
+
+    Returns:
+        The configured :class:`AirfoilNormalOffsetDataset`.
+    """
+    ds_cfg = config["airfoil_dataset"]
+    node_counts_raw = ds_cfg.get("node_counts", None)
+    node_counts: tuple[int, ...] | None = (
+        tuple(int(n) for n in node_counts_raw) if node_counts_raw is not None else None
+    )
+    return AirfoilNormalOffsetDataset(
+        root=ds_cfg.get("root", "data/airfoil"),
+        npz_filename=ds_cfg.get("npz_filename", "uiuc_neuralfoil_re1e5_aoa2.npz"),
+        k_modes=int(ds_cfg.get("k_modes", 8)),
+        cond_norm=str(ds_cfg.get("cond_norm", "forward")),
+        n_nodes=int(ds_cfg.get("n_nodes", 128)),
+        node_counts=node_counts,
+        delta_n_scale=float(ds_cfg.get("delta_n_scale", 0.05)),
+        smooth_modes=int(ds_cfg.get("smooth_modes", 8)),
+        k_neighbors=int(ds_cfg.get("k_neighbors", 6)),
+        global_dim=int(ds_cfg.get("global_dim", 8)),
+        n_samples=ds_cfg.get("n_samples", None),
+        pre_transform=ComputeAngularEdgeFeatures(),
     )
 
 
