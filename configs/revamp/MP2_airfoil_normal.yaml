@@ -1,0 +1,71 @@
+# MP-2: UIUC / NeuralFoil Airfoil Dataset in NACA-0012 Wall-Normal Offsets
+# =========================================================================
+# Replaces the 2-mode ellipse radius representation with multi-mode airfoil
+# normal offsets delta_n(s) relative to a smooth closed-TE NACA-0012 template.
+# Dual upper/lower quadrature-weighted DCT-II Cp conditioning gives a fixed
+# 2*K = 16 descriptor invariant to node count and boundary discretisation.
+
+dataset_type: airfoil_normal
+
+airfoil_dataset:
+  root: data/airfoil
+  npz_filename: uiuc_neuralfoil_re1e5_aoa2.npz
+  k_modes: 8
+  cond_norm: forward
+  n_nodes: 128
+  node_counts: [64, 80, 96, 128, 160, 192]
+  delta_n_scale: 0.05
+  smooth_modes: 8
+  k_neighbors: 6
+  global_dim: 8
+
+data:
+  batch_size: 32
+  val_split: 0.1
+  num_workers: 0
+  shuffle: true
+
+noise_schedule:
+  T: 1000
+  schedule_type: cosine
+  beta_start: 1.0e-4
+  beta_end: 0.02
+
+score_network:
+  node_dim: 32
+  edge_dim: 2
+  global_dim: 8
+  time_embed_dim: 64
+  n_layers: 4
+  hidden_dims: [64, 64]
+  input_dim: 3
+  output_dim: 1
+  cond_dim: 16
+  p_uncond: 0.15
+
+pressure_head:
+  in_dim: 3
+  out_dim: 16
+  node_hidden: [64, 64]
+  global_hidden: [64, 64]
+  node_embed_dim: 64
+
+mlp:
+  activation: silu
+  layer_norm: true
+  residual: true
+
+model:
+  n_noise_channels: 1
+  lambda_pressure: 0.1
+
+clamp_range: [-3.0, 3.0]
+
+sampling:
+  guidance_scale: 3.0
+  dps_guidance_weight: 0.0
+
+training:
+  scheduler: cosine_annealing
+  eta_min: 1.0e-5
+  early_stopping_patience: 401

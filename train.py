@@ -47,6 +47,11 @@ from graph_diffusion.building_blocks.feature_transforms import (
     LogitNormTransform,
 )
 from graph_diffusion.building_blocks.noise_schedule import NoiseSchedule
+from graph_diffusion.data.airfoil_normal import (
+    AirfoilNormalOffsetDataset,
+    reconstruct_airfoil_from_normal_offset,
+)
+from graph_diffusion.data.base_dataset import BaseGraphDataset
 from graph_diffusion.data.dataloader import GraphDataLoader
 from graph_diffusion.data.pOnEllipse import pOnEllipseDataset
 from graph_diffusion.data.pOnEllipseConditional import pOnEllipseConditionalDataset
@@ -58,6 +63,10 @@ from graph_diffusion.model.ema import build_ema, save_ema_state_dict
 from graph_diffusion.model.graph_diffusion_model import GraphDiffusionModel
 from graph_diffusion.model.pressure_head import PressurePredictionHead
 from graph_diffusion.model.score_network import ScoreNetwork
+from graph_diffusion.postprocessing.inference import (
+    arc_radial_to_xy,
+    template_arclengths,
+)
 
 
 def _sha256(path: Path) -> str:
@@ -120,8 +129,31 @@ def load_config(path: str) -> dict:  # type: ignore[type-arg]
         return yaml.safe_load(f)
 
 
-def _build_dataset(config: dict) -> pOnEllipseDataset:  # type: ignore[type-arg]
-    """Instantiate pOnEllipseDataset (or its conditional variant) from config."""
+def _build_dataset(config: dict) -> BaseGraphDataset:  # type: ignore[type-arg]
+    """Instantiate the configured dataset (ellipse or wall-normal airfoil)."""
+    if config.get("dataset_type") == "airfoil_normal":
+        af_cfg = config.get("airfoil_dataset", {})
+        node_counts_raw = af_cfg.get("node_counts", None)
+        node_counts: tuple[int, ...] | None = (
+            tuple(int(n) for n in node_counts_raw)
+            if node_counts_raw is not None
+            else None
+        )
+        return AirfoilNormalOffsetDataset(
+            root=af_cfg.get("root", "data/airfoil"),
+            npz_filename=af_cfg.get("npz_filename", "uiuc_neuralfoil_re1e5_aoa2.npz"),
+            k_modes=int(af_cfg.get("k_modes", 8)),
+            cond_norm=str(af_cfg.get("cond_norm", "forward")),
+            n_nodes=int(af_cfg.get("n_nodes", 128)),
+            node_counts=node_counts,
+            delta_n_scale=float(af_cfg.get("delta_n_scale", 0.05)),
+            smooth_modes=int(af_cfg.get("smooth_modes", 8)),
+            k_neighbors=int(af_cfg.get("k_neighbors", 6)),
+            global_dim=int(af_cfg.get("global_dim", 8)),
+            n_samples=af_cfg.get("n_samples", None),
+            pre_transform=ComputeAngularEdgeFeatures(),
+        )
+
     ds_cfg = config.get("ellipse_dataset", {})
     feature_mode = ds_cfg.get("feature_mode", "radial")
     pre_transform = (
@@ -523,7 +555,71 @@ def main() -> None:
             dps_guidance_weight=dps_guidance_weight,
         )
 
-        if feature_mode in ("radial", "radial_norm", "normalised"):
+        if config.get("dataset_type") == "airfoil_normal":
+            scale = (
+                float(template.delta_n_scale.item())
+                if hasattr(template, "delta_n_scale")
+                else 0.05
+            )
+            x0_np = template.x0.cpu().numpy()
+            n_reg_np = template.n_reg.cpu().numpy()
+            delta_gen = result.x[:, 0].cpu().numpy() * scale
+            xy_gen = reconstruct_airfoil_from_normal_offset(delta_gen, x0_np, n_reg_np)
+            xy_ref = reconstruct_airfoil_from_normal_offset(
+                template.x[:, 0].cpu().numpy() * scale, x0_np, n_reg_np
+            )
+            x0_closed = np.vstack([x0_np, x0_np[:1]])
+            ref_closed = np.vstack([xy_ref, xy_ref[:1]])
+            gen_closed = np.vstack([xy_gen, xy_gen[:1]])
+            ax.plot(
+                x0_closed[:, 0],
+                x0_closed[:, 1],
+                color="0.7",
+                lw=1.0,
+                ls="--",
+                label="NACA-0012",
+            )
+            ax.plot(
+                ref_closed[:, 0],
+                ref_closed[:, 1],
+                color="0.45",
+                lw=1.0,
+                label="target",
+            )
+            ax.plot(
+                gen_closed[:, 0],
+                gen_closed[:, 1],
+                "b-",
+                lw=1.5,
+                label="generated",
+            )
+            ax.set_aspect("equal")
+            ax.legend(fontsize=7, loc="upper right")
+        elif feature_mode == "radial_arc":
+            r_raw = result.x[:, 0].cpu().numpy()
+            s_frac = template_arclengths(template)
+            r_scale = template.r_scale.item() if hasattr(template, "r_scale") else 1.0
+            xy_gen = arc_radial_to_xy(r_raw, s_frac) * r_scale
+            xy_ref = arc_radial_to_xy(template.x[:, 0].cpu().numpy(), s_frac) * r_scale
+            ref_closed = np.vstack([xy_ref, xy_ref[:1]])
+            gen_closed = np.vstack([xy_gen, xy_gen[:1]])
+            ax.plot(
+                ref_closed[:, 0],
+                ref_closed[:, 1],
+                color="0.7",
+                linewidth=1.0,
+                label="template",
+            )
+            ax.plot(
+                gen_closed[:, 0],
+                gen_closed[:, 1],
+                "b-",
+                linewidth=1.5,
+                label="generated",
+            )
+            ax.set_aspect("equal")
+            ax.legend(fontsize=7, loc="upper right")
+        elif feature_mode in ("radial", "radial_norm", "normalised"):
             r_raw = result.x[:, 0].cpu().numpy()
             theta = np.arctan2(
                 template.pos[:, 1].cpu().numpy(),
