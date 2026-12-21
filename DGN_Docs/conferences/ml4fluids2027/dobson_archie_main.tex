@@ -19,14 +19,16 @@
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
 
-% Compact spacing tuned for strict 1-page A4 layout (adjust carefully if needed)
+% Compact spacing tuned for strict 1-page A4 layout
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.45em}
+\setlength{\parskip}{0.48em}
 \renewcommand\Authfont{\normalsize}
 \renewcommand\Affilfont{\small\itshape}
 \setlength{\affilsep}{0.25em}
 
-\title{\vspace{-1.4em}\textbf{Boundary-Discretisation-Native Graph Diffusion for Aerodynamic Inverse Design: Quadrature-Invariant Conditioning, Positional Leakage, and First-Principles Lattice-Boltzmann Grading}}
+% Alternative title option:
+%   Harmonising Local Boundary Frames and Graph Diffusion for Resolution-Agnostic Aerofoil Inverse Design
+\title{\vspace{-1.4em}\textbf{Boundary-Discretisation-Native Graph Diffusion for Aerofoil Inverse Design: Local Surface Representations, Model Necessity, and Scaling Beyond Fixed Parameterisations}}
 
 \author[1]{Archie Dobson}
 \affil[1]{[CONFIRM DEPARTMENT: e.g., Department of Mechanical and Aerospace Engineering], University of Manchester, Manchester, UK}
@@ -39,102 +41,91 @@
 \vspace{-2.0em}
 
 % -----------------------------------------------------------------------------
-% STRUCTURED PROSE PROMPTS (~280 words total; verify all metrics in brief)
+% STRUCTURED PROSE PROMPTS (~285 words total; RESULTS over methodology)
+% Focus: boundary treatment + aerofoil results (necessity, 3D scaling, context).
+% Ellipses = 1-sentence necessity control; OpenLB LBM grader = 1-clause side note.
 % -----------------------------------------------------------------------------
 
-% Block 1: Motivation (~55 words)
-\textbf{[AUTHOR PROSE --- Motivation (\textasciitilde 55 words):}
-State why fixed low-dimensional shape parameterisations (CST, PARSEC, PCA) limit
-reach and discretisation transfer in generative aerodynamic inverse design.
-Note the circularity of evaluating generated shapes solely against learned
-surrogates trained on the same corpus. Frame the contribution strictly within
-the permitted claim scope (boundary discretisation-native, not volume-mesh
-native or unconstrained Cartesian movement).
-\emph{Key facts to anchor:} pOnEllipse 1-D manifold trap (1 PCA mode = 99.60\%
-variance, inside OpenLB noise floor at $1.26\sigma_{C_d}$); lookup saturation
-(paired retrieval win $-4.28\sigma_\rho$ on 18/20 targets).
+% Block 1: Problem & Harmony of Ideas (~50 words)
+\textbf{[AUTHOR PROSE --- Problem \& Harmony of Ideas (\textasciitilde 50 words):}
+State why fixed-vector parameterisations (CST, PARSEC, PCA) lock inverse
+aerodynamic design to one discretisation and a pre-selected basis that breaks
+on complex or 3D surface meshes. Emphasise that no individual component here is
+claimed as novel in isolation; rather, the contribution lies in the
+\emph{harmony} of established ideas---graph DDPM, local wall-normal boundary
+frames, and quadrature-weighted surface conditioning---unified on a
+discretisation-native boundary graph.
 \emph{Suggested cites:} \texttt{[cite: ho2020ddpm, battaglia2018relational, lino2022msgnn]}.
 \textbf{]}
 
-% Block 2: Methodology (~75 words)
-\textbf{[AUTHOR PROSE --- Methodology (\textasciitilde 75 words):}
-Define conditional denoising diffusion (DDPM) operating directly over per-node
-geometric displacements on variable-resolution closed boundary graphs using
-Battaglia-style message passing. Specify the quadrature-weighted forward-scaled
-($1/N$) DCT pressure conditioning descriptor using true chordwise abscissae
-(eliminating $\sqrt{N}$ and clustering biases). Describe the independent
-first-principles 2D Lattice-Boltzmann (OpenLB) physical grader, mentioning
-noise-floor calibration ($\sigma_\rho$, $\sigma_{C_d}$), dead-probe rejection,
-and chance-referenced / drag-based metrics rather than raw $\rho$.
-\emph{Suggested cites:} \texttt{[cite: ho2020ddpm, ho2022cfg, battaglia2018relational, chung2023dps, lino2025ldgn]}.
+% Block 2: Boundary Treatment & Compact Method (~50 words)
+\textbf{[AUTHOR PROSE --- Boundary Treatment \& Compact Method (\textasciitilde 50 words):}
+Briefly define the boundary representation: nodes sit at intrinsic normalised
+arc-length stations $s/L \in [0,1)$ (avoiding extrinsic spacing bias) on a
+closed NACA-0012 template and carry 1-DOF Fourier-regularised wall-normal
+displacements $\mathbf{x}(s) = \mathbf{x}_0(s) + \delta n(s)\,\hat{\mathbf{n}}_{\mathrm{reg}}(s)$
+(avoiding leading-edge evolute self-intersections), conditioned via dual-surface
+forward-scaled ($1/N$) cosine descriptors of $C_p(x/c)$ ($2K = 16$).
+Include \textbf{one brief side-note clause} noting that physical validity of
+generated designs is checked using an independent OpenLB lattice-Boltzmann
+solver rather than a self-trained surrogate (details reserved for the full paper).
+\emph{Suggested cites:} \texttt{[cite: ho2022cfg, lino2025ldgn, drela1989xfoil, sharpe2025neuralfoil]}.
 \textbf{]}
 
-% Block 3: First-Principles LBM Diagnostics & Spacing-Leakage Fix (~90 words)
-\textbf{[AUTHOR PROSE --- First-Principles LBM Diagnostics \& Spacing-Leakage Fix (\textasciitilde 90 words):}
-Summarise the three diagnostic findings exposed by independent OpenLB grading:
-(i) metric saturation ($\rho$ random-pair chance floor $= 0.9954$, corpus-mean
-$= 0.9969$, usable signal $\sim 2.1\sigma_\rho$; drag $C_d$ preferred; export
-scale fix removes Year-1 magnitude creep to $a$ ratio $0.972$, $-0.73\sigma_a$);
-(ii) pilot OOD degradation under surrogate-based DPS and monotonic OOD drop
-(EXP-041 spread $\rho = 0.932 \to 0.698$; clarify pilot caveat vs P1-G01);
-(iii) conditioning fix (41.17\% $\to$ 0.49\% worst-case deviation across
-$N = 48\text{--}192$) plus zero-shot node-count transfer ($N = 24\text{--}384$,
-100\% valid, $b/a$ within 1.9\%) alongside template-spacing leakage (aspect
-shift up to 0.166; G01 slope $0.620$), fixed via intrinsic normalised arc-length
-\texttt{pos = p\_cond = [cos(2$\pi$s/L), sin(2$\pi$s/L)]} and Fourier-regularised
-closed-loop polar integration (\texttt{k\_jac=6}).
-\emph{Insert verified MP-1 result:} slope $0.620 \to$ \texttt{[TBD MP-1 VALUE]}.
+% Block 3: Results I -- Model Necessity & Aerofoil Inverse Design (~100 words)
+\textbf{[AUTHOR PROSE --- Results I: Model Necessity \& Aerofoil Inverse Design (\textasciitilde 100 words):}
+Lead with the question of \emph{when} this model is actually necessary on small
+2D problems. Use a single sentence to note that on a 1-PCA-mode ellipse control
+(99.60\% variance), simple lookup and 1-mode bases already saturate solver
+precision---so expressive graph diffusion is unnecessary there. Contrast this
+with 1{,}481 cleaned UIUC cambered aerofoils (9 PCA modes for 99.9\% variance;
+19 for 99.99\%; 100.0\% simple round-trip, median RMS $7.60\times 10^{-4}$),
+reporting \textbf{initial MP-2 findings} (NeuralFoil labels at $\mathrm{Re}=10^5$,
+$\alpha=2^\circ$, 30 stratified unseen test aerofoils, clean HEAD \texttt{5bb8d24}):
+96.7\% valid simple polygons at $N=128$ (20-target check: 95\%--100\%),
+dual-surface $C_p$ median RMSE $0.055$ ($\rho = 0.987$), $|\Delta C_L| = 0.051$,
+steering correlation $r = 0.74$, and median geometric RMS $3.78\times 10^{-3}c$
+(lower than 2-mode PCA $4.41\times 10^{-3}c$ and 1-NN lookup $4.61\times 10^{-3}c$,
+while 1-NN remains closer on $C_p$ RMSE $0.046$ / $|\Delta C_L|$ $0.028$).
+State the \textbf{expected workshop results}: matched-parameter comparisons against
+$k$-NN retrieval, 1D-CNN, and PCA-DDPM on sparse multi-mode aerofoils re-graded
+in 2D OpenLB laminar flow ($\mathrm{Re}\in[1000,2000]$).
 \textbf{]}
 
-% Block 4: Normal-Offset Cambered Airfoil Extension (~60 words)
-\textbf{[AUTHOR PROSE --- Normal-Offset Cambered Airfoil Extension (\textasciitilde 60 words):}
-Present the 1-DOF Fourier-regularised wall-normal offset formulation
-$\mathbf{x}(s) = \mathbf{x}_0(s) + \delta n(s)\hat{\mathbf{n}}_{\mathrm{reg}}(s)$
-on UIUC cambered airfoils (noting why naive analytic NACA-0012 normals fail
-past $r_{\mathrm{LE}} = 0.01587c$ and at the TE wedge), dual-surface
-quadrature-DCT conditioning ($2K = 16$), and Phase~0 viability labelling
-(NeuralFoil at $\mathrm{Re}=10^5$, $\alpha=2^\circ$, flagging planned Phase~1A
-OpenLB laminar re-grading and 3 matched baselines).
-\emph{Insert verified MP-2 metrics:} valid count \texttt{[TBD]}, PCA
-$M_{99.9\%}$ \texttt{[TBD]}, validity \% \texttt{[TBD]}, zero-shot
-$N=64\to256$ transfer \texttt{[TBD]}. Mention upgrade path to 2-DOF local
-Frenet $(\delta t, \delta n)$ graph movement.
-\emph{Suggested cites:} \texttt{[cite: drela1989xfoil, sharpe2025neuralfoil]}.
+% Block 4: Results II -- Scaling to 3D & Richer Aerodynamic Context (~85 words)
+\textbf{[AUTHOR PROSE --- Results II: Scaling to 3D \& Richer Aerodynamic Context (\textasciitilde 85 words):}
+Explain why the added boundary-graph complexity pays off beyond simple 2D cases.
+First, report \textbf{zero-shot node-count transfer} on held-out aerofoils
+($N = 64 \to 256$: 96.7\%/96.7\%/86.7\%/86.7\% valid on 30 stratified targets;
+100\%/95\%/95\%/95\% on 20-target check; cross-$N$ median shape RMS
+$2.56\times 10^{-3}c$ for $64$ vs.\ $128$ and $2.08\times 10^{-3}c$ for
+$256$ vs.\ $128$) without re-fitting a basis---directly motivating
+locally refined, unstructured 3D wing/body surface meshes and 2-DOF/3D local
+tangent-normal movement $(\delta t, \delta n)$ that fixed-length bases cannot
+handle cleanly. Second, highlight how operating directly on the boundary graph
+with continuous quadrature conditioning enables heterogeneous aerodynamic
+context---operating conditions ($\mathrm{Re}, \alpha$), multi-field surface
+loads ($C_p, C_f$, local curvature/roughness), variable-count experimental
+pressure taps, and coarse PDE/adjoint guidance---to be incorporated cleanly
+without altering the shape parameterisation.
+\emph{Optional cite:} \texttt{[cite: chung2023dps]}.
 \textbf{]}
 
 % -----------------------------------------------------------------------------
-% OVERVIEW FIGURE + CAPTION SKELETON
+% CLEAN 2-PANEL AEROFOIL FIGURE + CAPTION SKELETON
+% (Standalone panels also exported: fig1a_boundary_representation.pdf and
+%  fig1b_airfoil_inverse_design.pdf if you prefer two separate figures.)
 % -----------------------------------------------------------------------------
 \begin{figure}[htbp]
   \centering
-  % Ensure fig1_ml4fluids_overview.pdf is placed in this folder before compiling
   \includegraphics[width=0.98\textwidth]{fig1_ml4fluids_overview.pdf}
-  \vspace{-0.4em}
-  \caption{\textbf{[AUTHOR CAPTION (\textasciitilde 45--65 words, self-contained):]}
-    (a) \texttt{[Describe architecture / intrinsic arc-length + quadrature-DCT pipeline schematic]}.
-    (b) \texttt{[Describe P1-D01 conditioning deviation (41.17\% $\to$ 0.49\%) and/or P1-D02 zero-shot $N=24\text{--}384$ transfer + roughness flatness]}.
-    (c) \texttt{[Describe template-spacing leakage (slope 0.620) vs MP-1 arc-length fix (slope [TBD]) on G01's 20 targets]}.
-    (d) \texttt{[Describe MP-2 UIUC cambered airfoil PCA spectrum ($M_{99.9\%}$ vs pOnEllipse $=2$) and generated normal-offset airfoil overlay]}.
+  \vspace{-0.35em}
+  \caption{\textbf{[AUTHOR CAPTION (\textasciitilde 40--55 words, self-contained):]}
+    (a) \texttt{[Local wall-normal boundary representation on NACA-0012 template $\mathbf{x}_0(s)$ mapping to held-out cambered UIUC aerofoil goe395, plus zero-shot DGN-generated contours at $N=64$ and $N=256$; state 1,481 aerofoils, 9 PCA modes (99.9\% var.), and transfer validity (97\% at $N=64$, 87\% at $N=256$; 95\% on 20-target check).]}
+    (b) \texttt{[Held-out aerofoil inverse design: target vs.\ achieved dual-surface $C_p(x/c)$ (inverted axis) for two unseen UIUC test aerofoils (cambered and thin/moderate), with contour overlay inset. Note Phase~0 NeuralFoil labels ($\mathrm{Re}=10^5$, $\alpha=2^\circ$).]}
   }
-  \label{fig:overview}
+  \label{fig:airfoil_overview}
 \end{figure}
-
-% -----------------------------------------------------------------------------
-% OPTIONAL COMPACT METRICS TABLE (remove if over 1 page; keeps key facts visible)
-% -----------------------------------------------------------------------------
-% \vspace{-0.6em}
-% \begin{center}
-% \small
-% \begin{tabular}{@{}lccc@{}}
-% \toprule
-% Diagnostic & Legacy / Baseline & Fixed / Proposed & Reference \\
-% \midrule
-% Cond.\ rel.\ $L_2$ dev.\ ($N=48\text{--}192$) & 41.17\% & 0.49\% & P1-D01 \\
-% G01 aspect slope ($b/a$ gen.\ vs true) & 0.620 & \texttt{[TBD MP-1]} & P1-D02 / MP-1 \\
-% Shape manifold $M_{99.9\%}$ (PCA modes) & 2 (\emph{pOnEllipse}) & \texttt{[TBD MP-2]} (\emph{UIUC}) & P1-B03 / MP-2 \\
-% \bottomrule
-% \end{tabular}
-% \end{center}
 
 \vspace{-0.8em}
 \renewcommand{\refname}{\small References}
