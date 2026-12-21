@@ -42,6 +42,15 @@ python scripts/postprocess_ellipse.py --checkpoint outputs/<run>/checkpoint.pt -
 
 # Multi-GPU training
 torchrun --standalone --nproc_per_node=4 train_ddp.py --config configs/default.yaml --epochs 100 --amp
+
+# Remote single-GPU queue on labcomp (GTX 1060 6 GB, sm_61 Pascal, Tailscale task-spooler)
+~/Projects-Local/backup/labjob.sh status
+~/Projects-Local/backup/labjob.sh submit -L <label> "<cmd>"
+~/Projects-Local/backup/labjob.sh logs [id]
+~/Projects-Local/backup/labjob.sh history
+~/Projects-Local/backup/labjob.sh pull-outputs [-n]
+# NOTE: labcomp uses torch 2.8.0+cu126 (sm_61 support) with UV_NO_SYNC=1 in Work/dgn_env.sh.
+# NEVER run `uv sync` on labcomp (uv.lock pins cu128, which lacks Pascal kernels).
 ```
 
 Pre-commit quality gate (all must pass before committing):
@@ -143,12 +152,40 @@ sbatch --job-name=EXP-NNN --export=CONFIG=configs/...,EPOCHS=100,DEVICE=cuda scr
 
 ---
 
-## Paper 1 — pre-registered suite (ACTIVE, Aug–Dec 2026)
+## Paper 1 — pre-registered suite & Dec 2026 Supervisory Revamp
 
-All Paper 1 work is governed by **`DGN_Docs/paper1/`** — 29 experiments named
-`P1-<GROUP><NN>_<slug>`, each pre-registered with a hypothesis, a falsifier, and a
-pass/fail decision rule fixed *before* running. The exploratory `EXP-0xx` series is
-the pilot phase and is cited, not extended.
+All Paper 1 pOnEllipse diagnostics are governed by **`DGN_Docs/paper1/`** — 29 experiments
+named `P1-<GROUP><NN>_<slug>`, each pre-registered with a hypothesis, a falsifier, and a
+pass/fail decision rule fixed *before* running. The exploratory `EXP-0xx` series is the
+pilot phase and is cited, not extended.
+
+### Dec 2026 Supervisory Revamp (active status)
+
+- **pOnEllipse diagnostic record (immutable):** **12/29** experiments have reported results
+  files (`F01–F07`, `B01`, `B03`, `D01`, `D02`, `G01`; note `F07` is marked `partial` with the
+  factor-of-2 sourced and a `9.35% ± 0.91 pp` residual, and `B01`'s `status: partial` header
+  predates its resolution in `G01 §3`). All remaining pOnEllipse-only ablations are **frozen /
+  superseded** because `P1-B03` proved a single PCA mode lies inside the solver noise floor
+  (`max |ΔCd| = 1.26σ_Cd`, 99.60% variance) and `P1-B01`/`P1-G01` showed lookup saturation
+  (retrieval beats the model paired at `−4.28σ_ρ` on 18/20 targets).
+- **Active revamp tracks** (roadmap: `DGN_Docs/revamp_2027/REVAMP_ROADMAP_2027.md`):
+  - **Phase 0 (21–31 Dec 2026):**
+    - **MP-1** (`feature_mode="radial_arc"`): eliminates `P1-D02` template-spacing leakage via
+      intrinsic normalised arc-length `pos = p_cond = [cos(2π s/L), sin(2π s/L)]` and exact
+      closed-loop polar integration (`DGN_Docs/revamp_2027/WALL_NORMAL_AND_ARCLENGTH_SPEC.md`).
+      Viability gate: aspect-ratio regression slope `0.62 → ≥ 0.90`.
+    - **MP-2** (`AirfoilNormalOffsetDataset`): 1-DOF Fourier-regularised wall-normal offset
+      `δn(s)` on UIUC cambered airfoils with `fourier_dual` quadrature-weighted DCT
+      conditioning (`cond_dim = 2K = 16`, `norm="forward"`), labelled initially with
+      NeuralFoil (`Re = 10^5, α = 2°`) for fast December viability.
+    - **ERCOFTAC ML4Fluids 2027** 1-page A4 abstract (`DGN_Docs/conferences/ml4fluids2027/`,
+      due **31 Dec 2026**, Florence talk **7–9 Apr 2027**).
+  - **Phase 1A (Jan – 20 Feb 2027):** 2D OpenLB laminar airfoil grading (`cfd/airfoil2d/`,
+    `Re ∈ [1000, 2000]`) + **3 matched baselines** (`k-NN`, `1D-CNN`, `PCA-DDPM`) × 3 seeds
+    for *MLST* / *SMO* Paper 1 (freeze **20 Feb**, submit **15 Apr 2027**).
+  - **Phase 2B–3 (Mar – May 2027):** 2-DOF local Frenet tangent-normal `(δt, δn)` graph
+    movement + **Spike A** differentiable coarse JAX-LBM (`XLB`) soft-Bouzidi adjoint
+    guidance (31 May 2027 Flagship Gate vs Spike B in-solver CUDA BFM-LBM).
 
 **Before touching any Paper 1 experiment, read in this order:**
 1. `DGN_Docs/paper1/specs/P1-<ID>_*.md` — the pre-registration for that experiment
