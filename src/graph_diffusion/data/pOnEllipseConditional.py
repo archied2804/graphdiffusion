@@ -444,7 +444,12 @@ class pOnEllipseConditionalDataset(pOnEllipseDataset):
             graph.cond = torch.tensor(modes[None, :], dtype=torch.float32)
 
             if self.cond_mode == "nodal":
-                graph.cp_nodal = torch.tensor(cp_mean[:, None], dtype=torch.float32)
+                perm = getattr(graph, "node_perm", None)
+                if perm is not None:
+                    cp_aligned = cp_mean[perm.cpu().numpy()]
+                else:
+                    cp_aligned = cp_mean
+                graph.cp_nodal = torch.tensor(cp_aligned[:, None], dtype=torch.float32)
 
         return graphs
 

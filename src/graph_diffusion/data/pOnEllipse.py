@@ -247,7 +247,13 @@ def _node_count(sample: np.ndarray) -> int:
 # pOnEllipseDataset
 # ---------------------------------------------------------------------------
 
-_VALID_FEATURE_MODES = ("radial", "radial_norm", "cartesian", "normalised")
+_VALID_FEATURE_MODES = (
+    "radial",
+    "radial_norm",
+    "radial_arc",
+    "cartesian",
+    "normalised",
+)
 
 # ``default`` is the training corpus; every other variant is an evaluation set
 # published alongside it.  ``indist`` is the in-distribution hold-out; the rest
@@ -283,7 +289,7 @@ class pOnEllipseDataset(BaseGraphDataset):
     The node feature ``x`` is the quantity the diffusion model denoises;
     ``pos`` drives the edge-feature transforms.
 
-    Supports four coordinate representations via ``feature_mode``:
+    Supports five coordinate representations via ``feature_mode``:
 
     - ``"radial"`` — node feature ``x = [r]`` where ``r = √(x²+y²)``.
       ``pos = [cos θ, sin θ]`` (unit-circle reference).
@@ -291,6 +297,13 @@ class pOnEllipseDataset(BaseGraphDataset):
     - ``"radial_norm"`` — node feature ``x = [r / r̄]`` (mean-normalised).
       ``Data.r_scale`` stores the per-graph mean radius for reconstruction.
       ``Data.p_cond = [cos θ, sin θ]`` supplies positional context.
+      Use with ``ComputeAngularEdgeFeatures`` and ``clamp_range=[0.5, 2.0]``.
+    - ``"radial_arc"`` — nodes sorted CCW by polar angle with mean-normalised
+      radius ``x = [r / r̄]`` and arc-length circle coordinates
+      ``pos = p_cond = [cos(2π s), sin(2π s)]`` where ``s ∈ [0, 1)`` is the
+      cumulative fractional perimeter arc-length. Stores ``Data.r_scale`` and
+      ``Data.node_perm`` (CCW sort indices into raw HDF5 order). Eliminates
+      polar-angle spacing leakage across aspect ratios (D02 / MP-1).
       Use with ``ComputeAngularEdgeFeatures`` and ``clamp_range=[0.5, 2.0]``.
     - ``"cartesian"`` — node feature ``x = [x_norm, y_norm]``.
       Use with ``ComputeArcLengthEdgeFeatures``.
@@ -301,7 +314,8 @@ class pOnEllipseDataset(BaseGraphDataset):
     Args:
         root (str): Root directory for downloading and caching.
         feature_mode (str): One of ``"radial"``, ``"radial_norm"``,
-            ``"cartesian"``, or ``"normalised"``. Defaults to ``"radial"``.
+            ``"radial_arc"``, ``"cartesian"``, or ``"normalised"``.
+            Defaults to ``"radial"``.
         split (str): ``"train"`` or ``"test"``. Defaults to ``"train"``.
         n_samples (int | None): Limit the number of simulations loaded.
             ``None`` uses all 5 701.
@@ -445,6 +459,7 @@ class pOnEllipseDataset(BaseGraphDataset):
             )
 
             r_scale_val: float | None = None
+            node_perm: np.ndarray | None = None
 
             if self.feature_mode == "radial":
                 r = np.sqrt(xc**2 + yc**2)
@@ -458,6 +473,25 @@ class pOnEllipseDataset(BaseGraphDataset):
                 x_feat = torch.tensor((r / r_scale_val)[:, None], dtype=torch.float32)
                 pos = torch.tensor(unit_pos, dtype=torch.float32)
                 u = torch.zeros(1, self.global_dim)
+
+            elif self.feature_mode == "radial_arc":
+                theta_raw = np.mod(np.arctan2(yc, xc), 2.0 * np.pi)
+                perm = np.argsort(theta_raw)
+                xc_s = xc[perm]
+                yc_s = yc[perm]
+                r = np.sqrt(xc_s**2 + yc_s**2)
+                r_scale_val = float(r.mean())
+                x_feat = torch.tensor((r / r_scale_val)[:, None], dtype=torch.float32)
+                ds = np.hypot(np.roll(xc_s, -1) - xc_s, np.roll(yc_s, -1) - yc_s)
+                s_cum = np.concatenate([[0.0], np.cumsum(ds[:-1])])
+                s_frac = s_cum / max(float(ds.sum()), 1e-10)
+                phi = 2.0 * np.pi * s_frac
+                arc_pos = np.stack([np.cos(phi), np.sin(phi)], axis=1).astype(
+                    np.float32
+                )
+                pos = torch.tensor(arc_pos, dtype=torch.float32)
+                u = torch.zeros(1, self.global_dim)
+                node_perm = perm
 
             elif self.feature_mode == "cartesian":
                 xn = xc / scale
@@ -484,6 +518,8 @@ class pOnEllipseDataset(BaseGraphDataset):
             if r_scale_val is not None:
                 extra["r_scale"] = torch.tensor([r_scale_val], dtype=torch.float32)
                 extra["p_cond"] = pos.clone()
+            if node_perm is not None:
+                extra["node_perm"] = torch.tensor(node_perm, dtype=torch.long)
 
             graphs.append(
                 Data(
