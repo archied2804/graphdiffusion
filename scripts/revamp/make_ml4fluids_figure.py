@@ -1,21 +1,15 @@
-"""Generate the clean, 2-panel aerofoil-focused figure for ERCOFTAC ML4Fluids 2027.
+"""Generate two standalone, title-free aerofoil figures for ERCOFTAC ML4Fluids 2027.
 
 Detailed metadata (dataset counts, UIUC names, exact metrics, operating
 conditions) intentionally live in the LaTeX caption, keeping the panels
-readable at a glance.
-
-Panels:
-    (a) Wall-normal boundary representation on a reference template mapping
-        onto a cambered target aerofoil, plus generated contours at N=64 and
-        N=256.
-    (b) Target vs. achieved dual-surface Cp(x/c) (inverted aerodynamic axis)
-        for cambered and symmetric unseen test aerofoils, with a minimal
-        contour-overlay inset.
+readable at a glance. Both standalone figures share identical figsize,
+subplots_adjust margins, and axes box rectangles, and omit panel titles so
+titles can be typeset directly in LaTeX.
 
 Outputs:
-    DGN_Docs/conferences/ml4fluids2027/fig1_ml4fluids_overview.pdf
-    DGN_Docs/conferences/ml4fluids2027/fig1_ml4fluids_overview.png
+    DGN_Docs/conferences/ml4fluids2027/fig1a_boundary_representation.png
     DGN_Docs/conferences/ml4fluids2027/fig1a_boundary_representation.pdf
+    DGN_Docs/conferences/ml4fluids2027/fig1b_airfoil_inverse_design.png
     DGN_Docs/conferences/ml4fluids2027/fig1b_airfoil_inverse_design.pdf
 """
 
@@ -49,6 +43,13 @@ _EVAL_JSON = (
     / "seed0"
     / "airfoil_inverse_eval.json"
 )
+
+
+_FIGSIZE = (5.4, 2.95)
+_SUBPLOT_MARGINS = {"left": 0.14, "right": 0.97, "top": 0.96, "bottom": 0.18}
+_AXES_W_IN = _FIGSIZE[0] * (_SUBPLOT_MARGINS["right"] - _SUBPLOT_MARGINS["left"])
+_AXES_H_IN = _FIGSIZE[1] * (_SUBPLOT_MARGINS["top"] - _SUBPLOT_MARGINS["bottom"])
+_AXES_ASPECT = _AXES_H_IN / _AXES_W_IN
 
 
 def _close(xy: np.ndarray) -> np.ndarray:
@@ -115,12 +116,14 @@ def _plot_panel_a(
         label="Generated ($N=64$)",
     )
 
-    ax.set_xlim(-0.04, 1.04)
-    ax.set_ylim(-0.11, 0.21)
+    x_min, x_max = -0.04, 1.04
+    y_span = (x_max - x_min) * _AXES_ASPECT
+    y_center = 0.05
+    ax.set_xlim(x_min, x_max)
+    ax.set_ylim(y_center - 0.5 * y_span, y_center + 0.5 * y_span)
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("$x/c$")
     ax.set_ylabel("$y/c$")
-    ax.set_title("(a) Wall-normal boundary representation", fontweight="bold", pad=8)
     ax.grid(alpha=0.20, lw=0.5)
     ax.legend(
         loc="upper right",
@@ -161,10 +164,9 @@ def _plot_panel_b(
 
     ax.invert_yaxis()
     ax.set_xlim(0.0, 1.0)
-    ax.set_ylim(0.92, -1.04)
+    ax.set_ylim(0.98, -1.04)
     ax.set_xlabel("$x/c$")
     ax.set_ylabel("$C_p$")
-    ax.set_title("(b) Target vs. achieved surface pressure", fontweight="bold", pad=8)
     ax.grid(alpha=0.20, lw=0.5)
     ax.legend(
         loc="lower right",
@@ -178,8 +180,8 @@ def _plot_panel_b(
         labelspacing=0.3,
     )
 
-    # Minimal contour-overlay inset placed below the pressure-side curves.
-    ins = ax.inset_axes([0.11, 0.035, 0.44, 0.19])
+    # Minimal contour-overlay inset placed cleanly below the pressure-side curves.
+    ins = ax.inset_axes([0.11, 0.022, 0.44, 0.175])
     for i_sc, sc in enumerate(showcases):
         col = palette[i_sc % len(palette)]
         xt = _close(np.asarray(sc["xy_target"], dtype=np.float64))
@@ -187,11 +189,12 @@ def _plot_panel_b(
         ins.plot(xt[:, 0], xt[:, 1], "--", color=col, lw=0.85, alpha=0.8)
         ins.plot(xg[:, 0], xg[:, 1], "-", color=col, lw=1.15)
     ins.set_xlim(-0.04, 1.04)
-    ins.set_ylim(-0.09, 0.14)
+    ins.set_ylim(-0.085, 0.135)
     ins.set_aspect("equal", adjustable="box")
     ins.set_xticks([])
     ins.set_yticks([])
     for sp in ins.spines.values():
+        sp.set_visible(True)
         sp.set_linewidth(0.55)
         sp.set_color("#94a3b8")
     ins.patch.set_facecolor("white")
@@ -199,8 +202,7 @@ def _plot_panel_b(
     ins.set_title(
         "Aerofoil contours",
         fontsize=6.1,
-        pad=2.0,
-        bbox={"fc": "white", "ec": "none", "pad": 0.4, "alpha": 0.9},
+        pad=2.2,
     )
 
 
@@ -226,29 +228,32 @@ def main() -> None:
 
     _OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    fig, axes = plt.subplots(1, 2, figsize=(10.6, 3.15))
-    plt.subplots_adjust(wspace=0.22, left=0.068, right=0.985, top=0.87, bottom=0.17)
-    _plot_panel_a(axes[0], showcases[0])
-    _plot_panel_b(axes[1], showcases, eval_data)
-    fig.savefig(_OUT_DIR / "fig1_ml4fluids_overview.pdf", dpi=300)
-    fig.savefig(_OUT_DIR / "fig1_ml4fluids_overview.png", dpi=240)
-    plt.close(fig)
-
-    fig_a, ax_a = plt.subplots(1, 1, figsize=(5.35, 3.15))
-    plt.subplots_adjust(left=0.125, right=0.98, top=0.87, bottom=0.17)
+    fig_a, ax_a = plt.subplots(1, 1, figsize=_FIGSIZE)
+    fig_a.subplots_adjust(**_SUBPLOT_MARGINS)
     _plot_panel_a(ax_a, showcases[0])
+    fig_a.canvas.draw()
+    pos_a = ax_a.get_position().bounds
     fig_a.savefig(_OUT_DIR / "fig1a_boundary_representation.pdf", dpi=300)
+    fig_a.savefig(_OUT_DIR / "fig1a_boundary_representation.png", dpi=300)
     plt.close(fig_a)
 
-    fig_b, ax_b = plt.subplots(1, 1, figsize=(5.35, 3.15))
-    plt.subplots_adjust(left=0.125, right=0.98, top=0.87, bottom=0.17)
+    fig_b, ax_b = plt.subplots(1, 1, figsize=_FIGSIZE)
+    fig_b.subplots_adjust(**_SUBPLOT_MARGINS)
     _plot_panel_b(ax_b, showcases, eval_data)
+    fig_b.canvas.draw()
+    pos_b = ax_b.get_position().bounds
     fig_b.savefig(_OUT_DIR / "fig1b_airfoil_inverse_design.pdf", dpi=300)
+    fig_b.savefig(_OUT_DIR / "fig1b_airfoil_inverse_design.png", dpi=300)
     plt.close(fig_b)
 
+    if not np.allclose(pos_a, pos_b, atol=1e-6):
+        raise RuntimeError(f"Axes box mismatch: fig1a={pos_a}, fig1b={pos_b}")
+
     print(
-        "Saved fig1_ml4fluids_overview.{pdf,png}, "
-        "fig1a_boundary_representation.pdf, fig1b_airfoil_inverse_design.pdf"
+        "Saved fig1a_boundary_representation.{png,pdf} and "
+        "fig1b_airfoil_inverse_design.{png,pdf} "
+        f"(figsize={_FIGSIZE}, axes_box={tuple(round(v, 4) for v in pos_a)}, "
+        f"axes_in=({_AXES_W_IN:.3f}, {_AXES_H_IN:.3f}))"
     )
 
 
