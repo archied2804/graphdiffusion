@@ -54,8 +54,12 @@ Sources: `outputs/revamp/MP2_airfoil_normal/seed0/checkpoint_eval.json` (20 test
 
 ### 2.3 Expected Full Workshop Findings (Florence, 7–9 Apr 2027)
 - Matched-parameter (`±5%`) comparisons on **2D OpenLB laminar aerofoils** (`Re ∈ [1000, 2000]`, `cfd/airfoil2d/`) against **`k-NN` retrieval**, **`1D-CNN`**, and **`PCA-DDPM`** across sparse multi-mode cambered families.
-- Quantitative boundary-spacing ablation (`MP-1` `radial_arc`, currently training on `labcomp` job 5: target `b/a` slope `0.620 → ≥ 0.90`).
+- Quantitative boundary-spacing ablation (`MP-1` `radial_arc`, **PASSED overnight on `labcomp` job 5**: thin-template `b/a` slope `0.620 → 0.979`, `R² = 0.996`, `100%` valid; uniform-`96` slope `0.993`).
 - Initial extension to **2-DOF local Frenet tangent-normal `(δt, δn)`** boundary movement and multi-condition `(Re, α)` / surface-data conditioning.
+
+### Positioning Note: `FuncGenFoil` & `NeuralFoil`
+- **`FuncGenFoil` (Zhang et al., 2025, `arXiv:2502.10712`):** Flow-matching **1D Fourier Neural Operator (FNO)** generating continuous 2D aerofoil functions at arbitrary resolution on `AF-200K`. *Key contrast:* FNO relies on structured periodic 1D/Cartesian spectral grids (no trivial extension to locally refined unstructured 3D `.stl` surface meshes); message-passing boundary graphs generalise natively to arbitrary unstructured 3D surface topology and local refinement.
+- **`NeuralFoil` (Sharpe & Hansman, 2025, `arXiv:2503.16323`):** Fast **forward** physics-informed surrogate predicting `CL, CD, u_e/V_∞` from geometry — **complementary**, not competing (used here for fast Phase 0 inverse-design labels; Phase 1A grades independently in OpenLB).
 
 ---
 
@@ -83,4 +87,4 @@ Sources: `outputs/revamp/MP2_airfoil_normal/seed0/checkpoint_eval.json` (20 test
 | `P1-D02` | `100%` valid `N=24–384` (`b/a` within `1.9%`); template spacing leakage (`G01` slope **`0.620`**, `corr=+0.933`) | [P1-D02](../../paper1/results/P1-D02_node-count-transfer.md) |
 | `P1-B03` | `pOnEllipse` PCA `M=1`: **`99.60%`**, `M=2`: **`99.998%`**; `pca01` worst `max |ΔCd|=0.05965` (`1.26σ`) | [P1-B03](../../paper1/results/P1-B03_basis-reachability.md) |
 | `P1-G01` / `B01` | Model `ρ=0.99418±0.00156`, `Cd` err `−5.12%±1.08 pp`; loses paired to retrieval (`−4.28σ_ρ`, `18/20`; `Cd t=+4.74`); steering `corr=+0.9665`; `a` creep gone (`0.972`) | [P1-G01](../../paper1/results/P1-G01_holdout-inverse-design.md) |
-| `MP-1` | `radial_arc` fix training on `labcomp` (**job 5** `mp1-arclength-s0`, target slope `≥ 0.90`) | `configs/revamp/MP1_arclength_ellipse.yaml` |
+| `MP-1` | **`radial_arc` PASS (`labcomp` job 5, `git_dirty: false`)**: thin-template `b/a` slope **`0.620 → 0.979`** (`R²=0.996`, `r=0.998`, `MAE=0.0059`, `100%` valid); uniform-`96` slope **`0.993`**; `N=24/48/96/192/384` slopes `1.292/1.128/1.019/0.906/0.935` (`100%` valid) | `outputs/labcomp/revamp/MP1_arclength_ellipse/seed0/mp1_spacing_report.json` |

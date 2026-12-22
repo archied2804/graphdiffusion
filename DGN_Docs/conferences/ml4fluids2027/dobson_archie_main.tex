@@ -108,7 +108,7 @@ context---operating conditions ($\mathrm{Re}, \alpha$), multi-field surface
 loads ($C_p, C_f$, local curvature/roughness), variable-count experimental
 pressure taps, and coarse PDE/adjoint guidance---to be incorporated cleanly
 without altering the shape parameterisation.
-\emph{Optional cite:} \texttt{[cite: chung2023dps]}.
+\emph{Optional cites:} \texttt{[cite: chung2023dps, zhang2025funcgenfoil]}.
 \textbf{]}
 
 % -----------------------------------------------------------------------------
@@ -120,9 +120,9 @@ without altering the shape parameterisation.
   \centering
   \includegraphics[width=0.98\textwidth]{fig1_ml4fluids_overview.pdf}
   \vspace{-0.35em}
-  \caption{\textbf{[AUTHOR CAPTION (\textasciitilde 40--55 words, self-contained):]}
-    (a) \texttt{[Local wall-normal boundary representation on NACA-0012 template $\mathbf{x}_0(s)$ mapping to held-out cambered UIUC aerofoil goe395, plus zero-shot DGN-generated contours at $N=64$ and $N=256$; state 1,481 aerofoils, 9 PCA modes (99.9\% var.), and transfer validity (97\% at $N=64$, 87\% at $N=256$; 95\% on 20-target check).]}
-    (b) \texttt{[Held-out aerofoil inverse design: target vs.\ achieved dual-surface $C_p(x/c)$ (inverted axis) for two unseen UIUC test aerofoils (cambered and thin/moderate), with contour overlay inset. Note Phase~0 NeuralFoil labels ($\mathrm{Re}=10^5$, $\alpha=2^\circ$).]}
+  \caption{\textbf{[AUTHOR CAPTION (\textasciitilde 50--65 words, self-contained):]}
+    (a) \texttt{[Wall-normal boundary representation mapping the NACA-0012 reference template $\mathbf{x}_0(s)$ via Fourier-regularised outward normals $\hat{\mathbf{n}}_{\mathrm{reg}}(s)$ onto unseen cambered UIUC target goe395 (1,481 aerofoils; 9 PCA modes for 99.9\% variance), overlaid with zero-shot DGN contours at $N=64$ (96.7\% valid) and $N=256$ (86.7\% valid; 95\% on 20-target check; cross-$N$ RMS $2.08\times 10^{-3}c$).]}
+    (b) \texttt{[Target vs.\ achieved dual-surface $C_p(x/c)$ (inverted axis, $N=128$, NeuralFoil $\mathrm{Re}=10^5$, $\alpha=2^\circ$) for unseen UIUC test aerofoils goe395 ($C_L: 0.86 \to 0.93$) and e169 ($C_L: 0.20 \to 0.24$), with contour-overlay inset.]}
   }
   \label{fig:airfoil_overview}
 \end{figure}
